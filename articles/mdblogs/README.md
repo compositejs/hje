@@ -2,6 +2,22 @@
 
 A front-end application for blogs and knowledge bases built from Markdown files, especially suited to fully static deployments.
 
+## How it works
+
+MdBlogs uses Hyper-JSON Engine as its rendering engine. It indexes and routes to Markdown files, which provide the main content of each page.
+
+### Static file index
+
+The system reads configuration and Markdown files over HTTP or HTTPS. It does not scan directories automatically and does not require a backend database. Configuration and the article index can be stored in a single static JSON file.
+
+In addition to Markdown documents, you therefore need a JSON configuration file, usually placed in the root directory of the blog or knowledge base. MdBlogs relies on this file to manage blog posts, knowledge-base articles, and other site settings. It records article metadata and file paths, defines the knowledge-base hierarchy, and configures settings such as the site name and route aliases.
+
+The examples in this guide name this file `config.json` and pass its URL to MdBlogs when rendering the site. You can use a different filename or location as long as the URL matches. Cross-origin requests require the target server to allow CORS.
+
+### Rendering and routing
+
+When visitors open the HTML page in a browser, the home page displays the knowledge-base and blog menus. Clicking an item adds `?` followed by its route to the page URL and displays the selected document in the main content area.
+
 ## Installation
 
 MdBlogs is currently distributed with Hyper-JSON Engine (Hje) and does not have a separate NPM package. The quick-start examples below load scripts directly in the browser.
@@ -40,27 +56,15 @@ Create `index.html` in the same directory as `config.json`:
 </html>
 ```
 
-Alternatively, load `hje/dist/index.js` and `hje/dist/mdblogs.js` separately, in that order. For production, pin the CDN version and ensure that the selected version includes these files.
+The example's Hje jsDelivr URLs omit a version number and therefore resolve to the latest published version; the marked URL already specifies a version. For production, specify an exact Hje version using `hje@<version>/dist/mdblogs.bundle.js`, and pin the stylesheet to the same version. This avoids unexpected changes when new versions are published. Ensure that the selected version includes these files.
+
+Alternatively, load `hje/dist/index.js` and `hje/dist/mdblogs.js` separately, in that order, and pin both to the same version.
 
 ### Dependencies
 
 - MdBlogs depends on Hje. Loading Hje separately is unnecessary when using `mdblogs.bundle.js`.
 - By default, Markdown is rendered using the global `marked.parse`. If marked is unavailable, the raw Markdown is displayed. You can also supply your own renderer with `DeepX.MdBlogs.hooks.renderMd = (element, md) => { /* Render into element */ }`.
 - If Markdown content is untrusted, sanitize the generated HTML before inserting it into the DOM. marked itself does not sanitize its HTML output.
-
-## How it works
-
-MdBlogs uses Hyper-JSON Engine as its rendering engine. It indexes and routes to Markdown files, which provide the main content of each page.
-
-### Static file index
-
-The system reads configuration and Markdown files over HTTP or HTTPS. It does not scan directories automatically and does not require a backend database. Configuration and the article index can be stored in a single static JSON file.
-
-In addition to Markdown documents, you therefore need a JSON configuration file, usually placed in the root directory of the blog or knowledge base. Cross-origin requests require the target server to allow CORS.
-
-### Rendering and routing
-
-When visitors open the HTML page in a browser, the home page displays the knowledge-base and blog menus. Clicking an item adds `?` followed by its route to the page URL and displays the selected document in the main content area.
 
 ## Quick start
 
