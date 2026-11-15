@@ -1,10 +1,10 @@
 # MdBlogs
 
-一套使用 Markdown 文件组成的博客和知识库前端应用，特别适用于纯静态前端部署。
+A front-end application for blogs and knowledge bases built from Markdown files, especially suited to fully static deployments.
 
-## 安装
+## Installation
 
-目前，本库作为 Hyper-JSON Engine 的示例子前端库的形式存在，并无独立前端包。
+MdBlogs is currently distributed with Hyper-JSON Engine (Hje) and does not have a separate NPM package. The quick-start examples below load scripts directly in the browser.
 
 ### NPM
 
@@ -12,60 +12,67 @@
 npm i hje
 ```
 
-首先，需要在本地安装 Hyper-JSON Engine 包，然后可以在其 `hje/dist/mdblogs` 引入所有相关业务能力。
+After installation, browser scripts and the Schema file are available in `node_modules/hje/dist/` and can be served by a static server. `mdblogs.bundle.js` includes both Hje and MdBlogs; `mdblogs.js` contains only MdBlogs and requires Hje to be loaded first.
 
-```typescript
-import { * as Hje } from "hje";
-import { render as renderMdBlogs } from "hje/modules/mdblogs";
+The current version of `hje/modules/mdblogs` depends on a global `Hje`. Importing Hje as a regular module may not satisfy this dependency. When using CommonJS or a bundler, make sure the runtime provides a global `Hje` first. The browser example below does not require a bundler.
 
-const ele = Hje.appendElement(null);
-renderMdBlogs(ele, "./config.json", { title: true });
+### Loading JavaScript files directly
+
+Create `index.html` in the same directory as `config.json`:
+
+```html
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Example site</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/hje/css/site.org.css">
+  <script src="https://cdn.jsdelivr.net/npm/marked@18.1.0/lib/marked.umd.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/hje/dist/mdblogs.bundle.js"></script>
+</head>
+<body>
+  <main id="content"></main>
+  <script>
+    DeepX.MdBlogs.render("content", "./config.json", { title: true });
+  </script>
+</body>
+</html>
 ```
 
-### 直接引入JS文件
+Alternatively, load `hje/dist/index.js` and `hje/dist/mdblogs.js` separately, in that order. For production, pin the CDN version and ensure that the selected version includes these files.
 
-如果不是使用 NPM 进行包管理，而是希望直接在 HTML 中引入静态文件，那么可以将以下任意一个已打包好的文件，直接进行引用，或下载至本地后再进行引用。但请注意，使用本方法引入，请一定要先引入其所依赖的 Hyper-JSON Engine 库，详见相关文档。
+### Dependencies
 
-- `https://cdn.jsdelivr.net/npm/hje/dist/mdblogs.js`
-- `https://unpkg.com/hje/dist/mdblogs.js`
+- MdBlogs depends on Hje. Loading Hje separately is unnecessary when using `mdblogs.bundle.js`.
+- By default, Markdown is rendered using the global `marked.parse`. If marked is unavailable, the raw Markdown is displayed. You can also supply your own renderer with `DeepX.MdBlogs.hooks.renderMd = (element, md) => { /* Render into element */ }`.
+- If Markdown content is untrusted, sanitize the generated HTML before inserting it into the DOM. marked itself does not sanitize its HTML output.
 
-然后，就可以通过 `DeepX.MdBlogs` 命名空间进行访问。
+## How it works
 
-```typescript
-const ele = Hje.appendElement(null);
-DeepX.MdBlogs.render(ele, "./config.json", { title: true });
-```
+MdBlogs uses Hyper-JSON Engine as its rendering engine. It indexes and routes to Markdown files, which provide the main content of each page.
 
-### 依赖
+### Static file index
 
-- MdBlogs 依赖 Hyper-JSON Engine，需自行引用。
-- 在执行 Markdown 渲染时，需要引用并适配对应的渲染函数，通过暴露的 `hooks`，设置其 `renderMd` 回调，其两个入参以此为目标 DOM 和 Markdown 文本，回调无需返回值。
+The system reads configuration and Markdown files over HTTP or HTTPS. It does not scan directories automatically and does not require a backend database. Configuration and the article index can be stored in a single static JSON file.
 
-## 工作模式
+In addition to Markdown documents, you therefore need a JSON configuration file, usually placed in the root directory of the blog or knowledge base. Cross-origin requests require the target server to allow CORS.
 
-MdBlogs 内部内使用 Hyper-JSON Engine 作为渲染引擎。其汇总并路由至对应 Markdown 文件，以此作为页面渲染的内容主体。
+### Rendering and routing
 
-### 静态文件索引
+When visitors open the HTML page in a browser, the home page displays the knowledge-base and blog menus. Clicking an item adds `?` followed by its route to the page URL and displays the selected document in the main content area.
 
-由于整套机制并不依托于服务端，而完全基于 HTTPS 路径访问的方式来读取对应 Markdown 文件，因此，这意味着本库不具备自动遍历所有文件的能力。为此，需要有一个配置和索引的存储库，来提供基础的信息服务能力。但考虑到本库不假设有后端数据库或缓存的服务的存在，该信息服务允许是基于纯 JSON 静态文件进行部署的，而后由本库内部自行解析和处理，以实现遍历和读取。出于使用时尽可能简化复杂度的考虑，该静态文件仅需一份。
+## Quick start
 
-因此，除了博客和知识库中各篇基于 Markdown 格式的文档外，还需要有一个 JSON 文件作为统一配置文件，可不属于 CDN 之上。通常，这个 JSON 文件会放置于这套博客或知识库所在根目录中。
+To set up a site, organize Markdown files and their images in the expected directory structure and register them in the configuration.
 
-### 呈现与路由
+Suppose the site contains both a blog and a knowledge base: three blog posts, one from 2024 and two from 2025, and three knowledge-base articles.
 
-当最终用户从浏览器访问时，访问该 HTML 时将呈现首页，内含知识库和博客目录。点击一项后，页面地址会变更，增加 `?` 及后面一串路由地址，同时页面主体区域呈现选中的文档。
+### Directory structure
 
-## 快速搭建
+Place articles in directories. We recommend creating a directory for each article and keeping its images in that directory or its subdirectories.
 
-只需将 Markdown 文件及内附的图片，按照约定的文件目录结构放置，并将信息填入至配置中，便可完成搭建。
-
-假设需要同时支持博客和知识库：其中，博客有3篇，包括2024年一篇和2025年两篇；知识库也是3篇。
-
-### 文件目录结构
-
-所有的文章需要放置在目录中，建议为每一篇文章创建文件夹，并将内附图片也放置于对应文件夹或子文件夹内。
-
-不过请特别注意，博客文章需要在外层还有一级目录，且该级目录需要是以博客发布的年份来命名。也就是说，示例中的场景，至少需要两个文件夹，分别名为 `2024` 和 `2025`。知识库则无此要求。下方是依据示例所建立的文件夹结构。
+Blog posts also need an outer directory named after their publication year. This example therefore needs directories named `2024` and `2025`. Knowledge-base articles have no such requirement. The following structure implements the example:
 
 ```
 - 2024
@@ -81,39 +88,40 @@ MdBlogs 内部内使用 Hyper-JSON Engine 作为渲染引擎。其汇总并路�
 - tools
   - cli.md
   - gui.md
-- config.json (配置文件)
+- config.json (configuration file)
+- index.html (page entry point)
 ```
 
-以上示例不同文章采用了不同的目录存放形态，这些形态都是受支持的。
+The example demonstrates several supported layouts:
 
-- 博客 A 和 B 均放置于对应年份目录下自己的目录中，且主体文章的文件命名为 `README.md`，这个名字是 Markdown 目录结构中经典的目录介绍文件名；
-- 而博客 C 则使用了自定义文件名 `article.md`；
-- 同样的，知识库文章《介绍》被放置于自身独立目录 `intro` 中，且命名为经典的 `README.md`；
-- 于此同时，另外两篇知识库文章则放置于同一个目录 `tools` 中，并分别有不同的文件名 `cli.md` 和 `gui.md`。
+- Blog posts A and B each have their own directory under the corresponding year directory. Their main files are named `README.md`, a conventional filename for a directory's Markdown introduction.
+- Blog post C uses the custom filename `article.md`.
+- The knowledge-base article "Introduction" has its own `intro` directory and uses `README.md`.
+- The other two knowledge-base articles share the `tools` directory and use separate filenames, `cli.md` and `gui.md`.
 
-### 配置文件填写
+### Filling in the configuration
 
-在 `config.json` 中，配置以下内容，将这些文章引入进来，并添加更多附加信息。其中，
+Add the following content to `config.json` to register these articles and provide their metadata:
 
-- 博客均放置于 `blog` 字段中，该字段是个数组，里面元素均为对象，通过配置 `name` 为文章名、`dir` 为目录名（不含年份）、`file` 为文件名（如果为 `README.md` 可简写为布尔值 true）、`date` 为发布日期（采用 `YYYYMMDD` 格式），另外还可以有作者姓名 `author`、关键词 `keywords`、简介 `intro` 等可选字段。博客文章按照从早到新顺序排列，展示时会自动以此进行倒序。
-- 知识库文章放置于 `docs` 字段中，结构与博客的类似，不过其内元素 `date` 不再为必选而是可选，以及 `dir` 目录需要是完整的相对路径。另外，知识库文章支持树形结构，通过在需要设置子文章的文章结构中，新增 `children` 字段，值为数组，放置各子文章对象结构。
+- Blog posts go in the `blog` array. Each object specifies `name` for the title, `dir` for the directory name without the year, `file` for the filename (use the boolean `true` for `README.md`), and `date` for the publication date in `YYYYMMDD` format. Optional fields include `author`, `keywords`, and `intro`. List posts from oldest to newest; they are reversed for display.
+- Knowledge-base articles go in `docs`. Their structure is similar, but `date` is optional and `dir` must contain the full relative directory path. For a tree structure, add a `children` array of child article objects to a parent article.
 
 ```json
 {
-  "name": "示例站点",
+  "name": "Example site",
   "blog": [
     {
-      "name": "博客 A",
+      "name": "Blog A",
       "date": "20241020",
       "dir": "blog-a",
       "file": true
     }, {
-      "name": "博客 B",
+      "name": "Blog B",
       "date": "20250201",
       "dir": "blog-b",
       "file": true
     }, {
-      "name": "博客 C",
+      "name": "Blog C",
       "date": "20250201",
       "dir": "blog-c",
       "file": "article.md"
@@ -121,7 +129,7 @@ MdBlogs 内部内使用 Hyper-JSON Engine 作为渲染引擎。其汇总并路�
   ],
   "docs": [
     {
-      "name": "介绍",
+      "name": "Introduction",
       "dir": "intro",
       "file": true
     }, {
@@ -137,182 +145,190 @@ MdBlogs 内部内使用 Hyper-JSON Engine 作为渲染引擎。其汇总并路�
 }
 ```
 
-### 目录呈现
+Place these files in one site directory, serve it with a static HTTP server, and open `index.html` in a browser. Do not open it directly with `file://`, because the browser may block requests for the configuration or articles. Relative paths in the configuration are resolved from the configuration file's location, not necessarily the HTML page's directory.
 
-- 介绍
+### Displayed menu
+
+- Introduction
 - CLI
 - GUI
 
 > 2025
 
-- 博客 C
-- 博客 B
+- Blog C
+- Blog B
 
 > 2024
 
-- 博客 A
+- Blog A
 
-### 页面路由映射
+### Page route mapping
 
-文件名会影响最终的页面路由，以上示例最终会被映射为如下。
+Filenames affect the resulting page routes. Assuming the configuration file is at the site root, the example produces these mappings:
 
-| 文章 | URL 参数 | 指向文件路径 |
+| Article | URL query | Target file path |
 | -------- | ------------------ | -------------------- |
-| 博客 A | `?2024/blog-a` | `/2024/blog-a/README.md` |
-| 博客 B | `?2025/blog-b` | `/2025/blog-b/README.md` |
-| 博客 C | `?2025/blog-c/article` | `/2025/blog-c/article.md` |
-| 介绍 | `?intro` | `/intro/README.md` |
+| Blog A | `?2024/blog-a` | `/2024/blog-a/README.md` |
+| Blog B | `?2025/blog-b` | `/2025/blog-b/README.md` |
+| Blog C | `?2025/blog-c/article` | `/2025/blog-c/article.md` |
+| Introduction | `?intro` | `/intro/README.md` |
 | CLI | `?tools/cli` | `/tools/cli.md` |
 | GUI | `?tools/gui` | `/tools/gui.md` |
 
-### 添加博客
+For `README.md`, the example uses `file: true`, so the route omits the filename. Using `file: "README.md"` points to the same file, but includes `/README` in the route.
 
-> 本节内容以最佳范式为例，实际方式可能因使用者配置或策略而不同。
+### Adding a blog post
 
-1. 以当前日期（博客发布日期）的年份（4位数字）为名，创建文件夹；如果该文件夹已存在，则无需额外创建，直接复用即可。
-2. 在该年份文件夹内，创建子文件夹，子文件夹的名称即新增博客文章的名称或相同含义的短语，该文件名将会作为 URL 参数的一部分，因此建议只能使用英文字母、数字、短横线构成。
-3. 在该子文件夹内，创建 README.md 文件，该文件即该篇博客文章的内容正文。
-4. 在配置文件（可能是 `config.json`）中，检查其 JSON 对象的的 `blog` 字段。
-   - 如果是数组，则在末尾处新增一个 JSON 对象；
-   - 如果是对象，则其 `list` 字段应为一个数组，在其结尾处新增一个 JSON 对象；但请注意，此时如果 `blog` 中有 `reverse` 字段，且值为 `true`，则应在该 `list` 是字段值数组的顶部插入一个 JSON 对象。
-5. 在新插入的对象中，添加至少如下字段。这个对象即对应的是这篇博客文章。
-   - `name` 博客文章名。
-   - `date` 博客文章的发布日期，以 `YYYYMMDD` 的格式。
-   - `dir` 在步骤 2 所定的子文件夹名。
-   - `file` 为 `true`（意为有文件且使用默认的 `README.md`）。
-   - 对于多作者博客站点，还可增加可选的 `author` 字段，是个数组，内容为作者名。
+> This section follows the recommended layout. Your configuration or conventions may differ.
 
-### 添加知识库页面
+1. Create a directory named after the publication year (four digits). Reuse it if it already exists.
+2. Inside the year directory, create a subdirectory named after the post or a short phrase describing it. Its name becomes part of the URL query, so we recommend using only English letters, digits, and hyphens.
+3. Create `README.md` in that subdirectory for the post's content.
+4. Check the `blog` field in the configuration file, such as `config.json`.
+   - If it is an array, append a new JSON object.
+   - If it is an object, append a new object to its `list` array. However, if `blog.reverse` is `true`, insert the new object at the beginning of `list`.
+5. Add at least the following fields to the new object representing the post:
+   - `name`: The post's title.
+   - `date`: Its publication date in `YYYYMMDD` format.
+   - `dir`: The subdirectory name from step 2.
+   - `file`: `true`, meaning that the content uses the default `README.md` filename.
+   - For a multi-author blog, optionally add `author` as an array of author names.
 
-> 本节内容以最佳范式为例，实际方式可能因使用者配置或策略而不同。
+### Adding a knowledge-base page
 
-1. 创建一个文件夹，文件夹的名称即新增博客文章的名称或相同含义的短语，该文件名将会作为 URL 参数的一部分，因此建议只能使用英文字母、数字、短横线构成。
-2. 在该子文件夹内，创建 README.md 文件，该文件即该篇博客文章的内容正文。
-3. 在配置文件（可能是 `config.json`）中，在 JSON 的 `docs` 字段对应未知，插入一个新 JSON 对象。该新对象即对应的是这篇知识库文章，而系统呈现目录的顺序会基于 `docs` 里的排序，因此需将其放置于预期位置。
-4. 在新插入的对象中，添加至少如下字段。
-   - `name` 博客文章名。
-   - `date` 博客文章的发布日期，以 `YYYYMMDD` 的格式。
-   - `dir` 在步骤 1 所定的文件夹名。
-   - `file` 为 `true`（意为有文件且使用默认的 `README.md`）。
-5. 如果该知识库文章里有子节点，则可以在上述新对象中增加 `children` 字段，值为数组，其结构同步骤 4，但映射为子节点文章。子节点文章的目录结构依旧是以根目录为基础的，如果需要放置于父节点的子文件夹，则子节点的 `dir` 字段应当体现出该文件夹相对路径关系，即通过斜线 `/` 连接两个文件夹名。
+> This section follows the recommended layout. Your configuration or conventions may differ.
 
-## 配置文件说明
+1. Create a directory whose name will become part of the URL query. We recommend using English letters, digits, and hyphens.
+2. Create `README.md` in the directory for the article's content.
+3. Insert a new JSON object into the configuration file's `docs` array. The menu follows the order of items in `docs`.
+4. Add the following fields:
+   - `name`: The article's title.
+   - `date`: An optional publication date in `YYYYMMDD` format.
+   - `dir`: The directory name from step 1.
+   - `file`: `true`, meaning that the content uses the default `README.md` filename.
+5. If the article has child pages, add a `children` array of objects with the same structure. Child directory paths are still relative to the root, not the parent article. To place a child in a subdirectory of its parent, include that full relative path in the child's `dir`, joining directory names with `/`.
 
-配置文件采用 JSON 格式，其描述了该博客或知识库的基本信息，以及罗列了所有文档。
+## Configuration reference
 
-### 概述
+The JSON configuration describes the blog or knowledge base and lists its documents.
 
-为 `IArticleCollection` 类型。
+### Overview
 
-以下可作为实际案例的参考，
+The configuration uses the `IArticleCollection` type.
 
-| 类型 | 案例 | 配置文件地址 |
+The following sites provide real-world examples:
+
+| Type | Example | Configuration URL |
 | ------ | ------------ | ---------------------- |
-| 博客 | [Kingcean 前端博客](https://kingcean.org/blog/) | `https://kingcean.org/blog/config.json` |
-| 知识库 | [DataSense 库介绍](https://datasense.js.org/articles) | `https://datasense.js.org/articles/config.json` |
+| Blog | [Kingcean front-end blog](https://kingcean.org/blog/) | `https://kingcean.org/blog/config.json` |
+| Knowledge base | [DataSense library documentation](https://datasense.js.org/articles) | `https://datasense.js.org/articles/config.json` |
 
-配置文件的 JSON 各属性如下。
+The configuration properties are described below.
 
-> https://github.com/compositejs/hje/dist/mdblogs.schema.json
+Add `"$schema": "https://cdn.jsdelivr.net/npm/hje/dist/mdblogs.schema.json"` to enable suggestions in editors that support JSON Schema. Pin `hje` in the URL to the version you use. See the [JSON Schema](../../dist/mdblogs.schema.json) and [type declarations](../../dist/mdblogs.d.ts) for the complete definitions. There are a few differences between the Schema, type declarations, and runtime behavior; these are noted below.
 
-- `name` _字符串 \*_ 🌐：站点名称。
-- `description` _字符串 \*_ 🌐：站点描述。
-- `home` _字符串_ 🌐：Markdown 文档相对地址，首页要呈现的内容。
-- `blog` _对象数组 或 对象_：博客配置信息。如果是对象数组，那么数组里面的内容即为该博客中各文档的文档信息（`IArticleInfo`）；如果是对象，那么为博客的详细配置信息，其主要结构如下。
-  - `list` _对象数组 *_：博客文档列表。数组中的各项为文档信息（`IArticleInfo`），按发布时间顺序升序（从早到近）排列。
-  - `dir` _字符串_：所有博客文档所在根目录的相对路径。本字段仅供博客内容并非位于本配置文件所在路径（包括位于其内子路径）时所用。
-  - `reverse` _布尔值_：指示字段 `list` 是否为反转，即其实际内容为按时间顺序降序（从近到早）排列。默认为 `false`。
-- `docs` _对象数组_：知识库文档列表。支持通过数组元素内 `children` 字段形成树形结构，但建议层级不要超过3层。数组中的各项为文档信息（`IArticleInfo`）；数组中也可包含分组标签。
-- `hiddenArticles` _对象数组_：隐藏文档列表，默认不会现实在目录中。数组中的各项为文档信息（`IArticleInfo`）。
-- `redir` _对象_：别名路由，其中 key 为预期的路径路由，value 为跳转到的路径路由。
-- `options` _对象_：其它配置信息。
-  - `disableName` _布尔值_：首页不显示站点名称和描述。
-  - `disableMenu` _布尔值_：指示是否禁用文章内目录。
-  - `disableAuthors` _布尔值_：指示是否不显示贡献者信息及发布日期。
-- `$defs` _对象_：引用资源。
-  - `keywords` _对象数组_：关键词的本地化翻译列表。其数组元素均为对象，这些对象可以包含以下字段。
-    - `value` _字符串 \*_：关键词的标识符或 ID。
-    - `name` _字符串_ 🌐：关键词的显示名称。
-  - `roles` _对象数组_：角色名称的本地化翻译列表。其数组元素均为对象，这些对象可以包含以下字段。
-    - `value` _字符串 \*_：关键词的标识符或 ID。
-    - `name` _字符串_ 🌐：关键词的显示名称。
-  - `contributors` _对象数组_：所有的文章贡献者（如作者）列表。其数组元素均为对象，这些对象可以包含以下字段。
-    - `name` _字符串 \*_：贡献者的姓名或显示名称。
-    - `email` _字符串_：贡献者的电子邮箱地址。
-    - `url` _字符串_：贡献者的个人首页。
-    - `avatar` _字符串_：贡献者的头像地址。
-  - 其它预计被引用的信息。
+- `name` _string_: The site name. Supports localization.
+- `description` _string_: The site description. Supports localization.
+- `blog` _array of objects or object_: Blog configuration. An array contains article information (`IArticleInfo`). An object provides detailed blog configuration with these fields:
+  - `list` _array of objects \*_: Blog posts (`IArticleInfo`), ordered by publication date from oldest to newest.
+  - `dir` _string_: The blog root directory relative to the configuration file. Each post's date directory and `dir` are resolved from this root.
+  - `reverse` _boolean_: Indicates that `list` is already ordered from newest to oldest. Defaults to `false`.
+  - `count` _integer_: A blog count setting available through `blogsInfo()`. The current default renderer does not use it to limit the list.
+  - `further` _array of strings_: Relative paths to additional pages of blog data.
+  - `year` _string_: Date grouping for blog paths. The default is by year; `"month"` or `"m"` groups by year and month. Update the actual file paths when changing this setting.
+- `docs` _array of objects_: Knowledge-base articles. Items are article information (`IArticleInfo`) and can form a tree using `children`. We recommend no more than three levels. The array can also contain grouping labels.
+- `hiddenArticles` _array of objects_: Articles (`IArticleInfo`) that are not shown in the default menu.
+- `redir` _object_: Route aliases. Each key is an alias route and its value is the target route.
+- `links` _array of objects_: Additional links displayed below the article list. Each item contains `name`, `url`, and optionally `newWindow`.
+- `gallery` _array of objects_: Image gallery configuration. See the Schema and the `IImageGalleryInfo` type declaration for details.
+- `options` _object_: Additional configuration.
+  - `disableName` _boolean_: Hides the site name and description on the home page.
+  - `disableMenu` _boolean_: Disables the table of contents within articles.
+  - `disableAuthors` _boolean_: Hides contributor information and publication dates.
+  - `disableSearch` _boolean_: Disables search.
+  - `home` _string_: The relative URL of the home page's Markdown file. Supports localization. Place this field inside `options`, not at the configuration root.
+  - `linksTitle`, `galleryTitle`, `galleryTips`, and similar fields: Interface text. See the type declarations for the complete list.
+- `$defs` _object_: Shared reference resources.
+  - `keywords` _array of objects_: Localized keyword definitions. Each object can contain:
+    - `value` _string \*_: The keyword identifier or ID.
+    - `name` _string_: The keyword's display name. Supports localization.
+  - `roles` _array of objects_: Localized role definitions. Each object can contain:
+    - `value` _string \*_: The role identifier or ID.
+    - `name` _string_: The role's display name. Supports localization.
+  - `contributors` _array of objects_: Article contributors, such as authors. Each object can contain:
+    - `name` _string \*_: The contributor's name or display name.
+    - `email` _string_: The contributor's email address.
+    - `url` _string_: The contributor's personal website.
+    - `avatar` _string_: The contributor's avatar URL.
+  - Other information intended for reference.
 
-注：
+Notes:
 
-- 字段名后类型旁带有 \* 星号的为必填项，其余均为可选。
-- 字段名后烈性旁带有 🌐 地球的，表示该字段支持语言扩展，即还可有另一或多个字段，其名称也是该字段的名称，但后面多一个 `#` 号，连同一个 ISO 639-1 的语言标识符。例如，字段 `name` 假设支持语言扩展，那么还可以同层级有个字段名为 `name#zh` 以及另一个 `name#fr`，此时如果是中文环境，则在读取 `name` 字段时返回 `name#zh` 的值，而法语环境则返回 `name#fr` 的值，其它环境（例如英语环境）则返回 `name` 的值。
-- 下同。
+- An asterisk (\*) beside a type indicates that the field is needed to use the corresponding feature. Required fields may differ between the Schema, type declarations, and runtime. For example, `file` is optional in the article type and Schema, but omitting it prevents the article path from being resolved, so the article cannot be loaded normally.
+- Fields marked as supporting localization accept sibling properties such as `name#zh` and `name#fr`. By default, lookup follows the browser language: first the complete language tag (such as `zh-CN`), then its language component (such as `zh`), and finally the original field. Relevant APIs also accept `mkt` to specify a language.
+- These conventions also apply below.
 
-在一个站点内，允许博客和知识库同时存在，此时在文章列表菜单中，会优先显示知识库列表，再显示博客列表。
+A site can contain both a blog and a knowledge base. The article menu displays the knowledge-base list first, followed by the blog list.
 
-### 文档信息
+### Article information
 
-博客、知识库、隐藏文档列表中，各项的文档信息，均为对象格式，为 `IArticleInfo` 类型，其属性如下。
+Items in the blog, knowledge-base, and hidden-article lists are objects of type `IArticleInfo`, with the following properties:
 
-- `id` _字符串_：唯一标识，需为 UUID 或 GUID。虽然是唯一标识，但通常可以不需要。
-- `name` _字符串 \*_ 🌐：文章的显示名称。
-- `disable` _布尔值_：指示是否下线该文章。当为 `true` 时，文章不被展现，也不会被指向。
-- `subtitle` _字符串_ 🌐：副标题，会以较弱样式显示于标题旁。
-- `intro` _字符串_ 🌐：简介。仅出现于首页目录的，各文章链接的 Tooltips 中，或根据定制在目录中呈现。
-- `date` _字符串_：文章发布的日期，需以 `YYYYMMDD` 格式，共8个字符，其内没有空格、短横线、斜线、反斜线。该字段对于博客内容为必填项，其余为选填。
-- `thumb` _字符串_：缩略图 URL。
-- `dir` _字符串_ 🌐：Markdown 文档所在目录路径，相对于本配置文件的相对 URL 地址，路径前后无需斜线或反斜线。
-  - 对于博客，所有 Markdown 文件均需首先放置于以该文章发布日期的年份命名的文件夹中，但本字段中无需包含年份。例如，前面示例中 `/2025/blog-c/article.md` 需要配置为字符串 `blog-c`，另，`date` 字段中前4个字符（`YYYY`）必须为 `2025`，即该文章需发布于 2025 年。
-  - 对于知识库和隐藏文档列表，则该路径需要包含完整目录路径。例如，前面示例中 `/tools/cli.md` 需要配置为字符串 `tools`。
-- `file` _字符串 或 布尔值 \*_ 🌐：Markdown 文件名（含扩展名）。当文件名为 `README.md` 时，此字段可设为布尔值 `true` 以简化书写；当仅访问路径而无文件名时亦能获取到该 Markdown 格式内容时，可设为布尔值 `false`。例如，前面示例中 `/tools/cli.md` 需要配置为字符串 `cli.md`，而 `/2025/blog-b/README.md` 则可配置为字符串 `README.md` 或布尔值 `true`。
-- `keywords` _字符串数组_：关键词列表。该列表中的项，可以是本配置文件中 `$defs.keywords` 字段下，各数组中其中一项的 `value` 值，此时会自动读取其尽可能适用于本地语言的 `name` 值进行呈现。
+- `id` _string_: A unique identifier, which should be a UUID or GUID. Usually unnecessary.
+- `name` _string \*_: The article's display name. Supports localization.
+- `disable` _boolean_: Disables the article. When `true`, the article is neither displayed nor available as a route target.
+- `subtitle` _string_: A subtitle displayed less prominently beside the title. Supports localization.
+- `intro` _string_: An introduction, shown in article-link tooltips on the home page or in a customized menu. Supports localization.
+- `date` _string_: The publication date, preferably eight characters in `YYYYMMDD` format. Blog posts require a parseable date; the current implementation only displays posts from 2000 onward. Optional for other articles.
+- `thumb` _string or object_: A thumbnail URL, or an object with `square`, `common`, `wide`, and `tall` URLs for different aspect ratios.
+- `dir` _string_: The directory containing the Markdown file, expressed as a relative URL from the configuration file. Leading and trailing slashes or backslashes are unnecessary. Supports localization.
+  - For blogs using the default yearly grouping, place Markdown files in a directory named after the publication year, but omit that year from this field. For `/2025/blog-c/article.md`, set `dir` to `blog-c` and use a `date` in 2025. If `blog.year` is configured, adjust paths to match its grouping.
+  - For knowledge-base and hidden articles, include the complete directory path. For `/tools/cli.md`, set `dir` to `tools`.
+- `file` _string or boolean \*_: The Markdown filename, including its extension. Supports localization. Use `true` for `README.md`; use `false` when requesting the directory URL without a filename returns Markdown content. For `/tools/cli.md`, use `cli.md`; for `/2025/blog-b/README.md`, use either `"README.md"` or `true`.
+- `keywords` _array_: Keywords as strings or objects containing `value` and `name`. Strings can reference a corresponding `value` in `$defs.keywords`.
 - `author`
-  - _字符串_：当只有一个作者时，可以为字符串，此时内容即为作者的姓名或显示名，如果配置文件 `$defs.contributors` 字段中包含了该作者，则会自动关联。
-  - _字符串数组_：各项字符串的内容即为作者的姓名或显示名，如果配置文件 `$defs.contributors` 字段中包含了该作者，则会自动关联。
-  - _对象_：可以按角色分别指定对应的贡献者列表。其中 key 为角色名，如果配置文件 `$defs.roles` 字段下，各数组中其中一项的 `value` 值与之相等，则会自动关联；如果配置文件 `$defs.contributors` 字段中包含了该作者，则会自动关联。
-- `location` _字符串_：文章发布时所在城市。仅当需要显示表达此信息时，才需要填写。
-- `related` _对象列表_：相关参考资料的链接列表。数组中的各项为对象，具体字段如下；数组中也可包含分组标签。
-  - `name` _字符串 \*_ 🌐：链接的显示标题。
-  - `url` _字符串 \*_ 🌐：链接 URL。
-  - `subtitle` _字符串_ 🌐：链接的子标题，会以较弱的样式呈现于显示标题旁。
-  - `data` _对象_：额外的数据，用于编程时访问。
-- `end` _布尔值 或 字符串 或 对象_：截断标识。如果 Markdown 中包含的内容，仅需呈现其前部或中间部内容，可用此标识进行控制。
-- `notes` _字符串数组_ 🌐：文章呈现的结尾处，支持配置一些小字进行声明，本字段中数组每一项将作为一行进行呈现。
-- `children` _对象数组_：子文章列表。数组中各项为文档信息（`IArticleInfo`）。
-  - 对于博客，本字段仅第一层级博客内容允许存在，其根深文档结构不再支持本字段。同时，相关子内容不会在目录中呈现，而只能通过外部链接或文章的相关参考链接进行访问。
-  - 对于知识库，支持多层级，并以此构建树状文档结构，但不建议超过3层。
-  - 对于隐藏文章列表，本字段仅第一层级博客内容允许存在，其根深文档结构不再支持本字段。同时，相关子内容也不会在目录中呈现，而只能通过外部链接或文章的相关参考链接进行访问。
-- `data` _对象_：用于编程控制时读取。
-- `options` _对象_：其它控制能力。
-  - `disableMenu` _布尔值_：指示是否禁用文章内目录。
-  - `disableAuthors` _布尔值_：指示是否不显示贡献者信息及发布日期。
-  - `banner` _字符串 或 对象_：题图。用于文章显示时，在标题的上部显示的额外图片。当为字符串时，内容即为图片的 URL；当为对象时，其字段如下。
-    - `name` _字符串_：图片说明。
-    - `url` _字符串 \*_：图片 URL。
-    - `maxHeight` _整数_：图片呈现时的最大高度。
-    - `cover` _布尔值_：图片是否横向拉伸，并在有 `maxHeight` 设置并实际高度超过时执行裁剪；否则，自适应等比缩放。
-  - `kind` _字符串数组_：用于编程筛选时用的关键词。
+  - _string_: For a single author, use their name or display name. It is associated with a matching entry in `$defs.contributors`, if present.
+  - _array_: Items can be author names or contributor objects containing `name` and other information. Names can reference entries in `$defs.contributors`.
+  - _object_: Contributor lists grouped by role. Keys are role names and can reference matching `value` entries in `$defs.roles`. Author names can also reference `$defs.contributors`.
+- `location` _string or object_: The city where the article was published. Include it only when you want to display this information.
+- `related` _list of objects_: Related reference links, with the fields below. The array can also contain grouping labels.
+  - `name` _string \*_: The link's display title. Supports localization.
+  - `url` _string \*_: The link URL. Supports localization.
+  - `subtitle` _string_: A subtitle displayed less prominently beside the link title. Supports localization.
+  - `data` _object_: Additional data for programmatic access.
+- `end` _boolean, string, or object_: Content truncation settings for displaying only the beginning or a middle section of a Markdown file.
+- `notes` _array of strings_: Notes displayed in small text at the end of the article, one line per item. Supports localization.
+- `children` _array of objects_: Child articles (`IArticleInfo`).
+  - Blog children are not shown in the default blog menu, but can be accessed through article routes or related links. Their dates also affect their paths, so set them as needed.
+  - Knowledge-base children support multiple levels to form a tree. We recommend no more than three levels.
+  - Children of hidden articles are also omitted from the default menu.
+- `data` _object_: Data for programmatic access.
+- `options` _object_: Additional controls.
+  - `disableMenu` _boolean_: Disables the article's table of contents.
+  - `disableAuthors` _boolean_: Hides contributor information and the publication date.
+  - `banner` _string or object_: An image displayed above the article title. A string specifies the image URL; an object contains:
+    - `name` _string_: The image description.
+    - `url` _string \*_: The image URL.
+    - `maxHeight` _integer_: The maximum displayed height.
+    - `cover` _boolean_: Stretches the image horizontally and crops it if its height exceeds `maxHeight`; otherwise, it scales proportionally.
+  - `kind` _array of strings or string_: Keywords for programmatic filtering. The Schema only accepts an array, so an array is recommended.
+  - `gallery` _string or array of strings_: IDs of associated image galleries.
 
-### 文章截断标识
+### Content truncation markers
 
-对于文档信息（`IArticleInfo`）中的 `end` 字段，可以用于控制在 Markdown 内容输出时，是否进行特定的截断处理。这种场景通常出现于，Markdown 文件本身包含了完整信息，然而这些信息在渲染时，有些其实不想输出。
+The `end` field in `IArticleInfo` controls which part of a Markdown file is displayed. This is useful when the source file contains information you do not want to render.
 
-- 如果 `end` 不存在，或设置为布尔值 `false` 时，则不会进行截断处理。
-- 通过设置 `end` 字段为布尔值 `true` 时，会在 Markdown 源文件中寻找 `<!-- End -->\n` 字符串，该字符串及后续内容会不予输出。其中这里的 `\n` 表示换行通配符。
-- 通过设置 `end` 字段为字符串时，假设为 `abcd`，会在 Markdown 源文件中寻找 `<!-- abcd -->\n` 字符串，该字符串及后续内容会不予输出。其中这里的 `\n` 表示换行通配符。
-- 通过设置 `end` 字段为对象时，其支持以下属性。
-  - `start` _布尔值 或 字符串_：起始点，此位置及以上不会被输出。该值类似于 `end` 为布尔值或字符串时，不过为布尔值时，找寻的时 `\n<!-- Start -->`，且不输出的是该字符串及前面内容；当为字符串时，情形类似。其中这里的 `\n` 表示换行通配符。
-  - `end` _布尔值 或 字符串_：结束点，此位置及以下不会被输出。等同于 `end` 为布尔值或字符串时。
-  - `urls` _对象数组_：替换 Markdown 中的链接地址。其数组元素均为对象，这些对象可以包含以下字段。
-    - `old` _字符串_：原链接地址，用于被替换，大小写敏感。
-    - `by` _字符串_：新链接地址。
+- If `end` is absent or `false`, no truncation occurs. If it is `true`, the last matching `<!-- End -->` marker and everything after it are removed. The marker needs a preceding newline and must not be immediately at the start of the file.
+- If `end` is an object, set `start: true` to begin output after the first matching `<!-- Start -->` marker. That marker must be followed by a newline and must have content before it. `end: true` uses the end marker described above.
+- The object's `urls` field accepts an array of `{ "old": "old URL", "by": "new URL" }` objects. Each entry replaces only the first exact occurrence of `(old URL)` in the Markdown, with case-sensitive matching.
 
-例如，当 `end` 设置为 `true` 时，有以下 Markdown 文档。
+The type declarations and Schema also allow custom string markers, but the current implementation does not match them correctly. For this version, prefer the boolean markers above and verify behavior after upgrading.
+
+For example, with `end` set to `true`, consider this Markdown document:
 
 ```markdown
-简介：这是一篇关于26个英文字母的文章。
-<!-- 这里是文章开始 -->
+Introduction: This article is about the 26 letters of the English alphabet.
+<!-- Start -->
 
 ABCDEFG
 HIJKLMN
@@ -320,14 +336,14 @@ OPQ RST
 UVW XYZ
 
 <!-- End -->
-【注】以上字母均是大写。
+Note: All letters above are uppercase.
 ```
 
-此时会去除其中 `<!-- End -->\n` 及以下内容，于是只展现以下部分。
+The end marker and everything after it are removed, leaving:
 
 ```markdown
-简介：这是一篇关于26个英文字母的文章。
-<!-- 这里是文章开始 -->
+Introduction: This article is about the 26 letters of the English alphabet.
+<!-- Start -->
 
 ABCDEFG
 HIJKLMN
@@ -336,16 +352,16 @@ UVW XYZ
 
 ```
 
-如果设置 `end` 为以下结构体。
+If `end` is set to the following object:
 
 ```json
 {
-  "start": "这里是文章开始",
+  "start": true,
   "end": true
 }
 ```
 
-那么得到的结果如下。
+The result is:
 
 ```markdown
 
@@ -356,33 +372,57 @@ UVW XYZ
 
 ```
 
-### 分组标签
+### Grouping labels
 
-配置文件中的 `docs` 字段（知识库列表），及各文档信息（`IArticleInfo`）中的 `related` 字段（相关参考链接），除了对应类型对象外，还可以包含分组标签，用于将这些信息进行分组。其结构如下。
+The configuration's `docs` list and each article's `related` list can contain grouping labels alongside their usual objects. A label has this structure:
 
-- `name` _字符串_ 🌐：标签显示名。
-- `disable` _固定字符串_：固定为字符串 `label` 或字符串 `header`。
+- `name` _string_: The label's display name. Supports localization.
+- `disable` _fixed string_: Either `label` or `header`.
 
-另请注意，
+Note that:
 
-- 文档信息（`IArticleInfo`）的子文档（即 `children` 字段）不支持插入此类型；
-- 分组标签也可以不以对象形式存在，而是以字符串形式，此时该字符串即成为标签显示名，但不支持多语言情形；
-- 当有多个连续分组标签时，仅最后一个会被显示，前面的会被过滤；如果数组最后一项为分组标签，即其后没有其它内容，也会被过滤。
+- Labels are not supported in an article's `children` array.
+- A label can also be a plain string, which becomes its display name but does not support localization.
+- When consecutive labels appear, only the last one is displayed. A label at the end of the array, with no items after it, is also omitted.
 
-## 程序控制
+## Programmatic usage
 
-同通过 Type Script 编程来渲染或获取指定配置文件所描述的博客或知识库信息。
+Use JavaScript or TypeScript to render the site, read article information, or generate a menu separately. The examples below use the browser's `DeepX.MdBlogs` namespace.
 
-### 获取完整结构体
+### Loading the article collection
 
-函数 `fetchArticles` 可用于获取完整结构体，返回的是 `Promise`，里面是 `Articles` 类型对象，其内可继续通过相关属性或方法来获取具体信息。
+`fetchArticles` returns a `Promise` that resolves to an `Articles` object. Use its properties and methods to retrieve more information.
 
-### 直接渲染
+```javascript
+DeepX.MdBlogs.fetchArticles("./config.json").then(articles => {
+  console.log(articles.blog(), articles.docs());
+}).catch(error => console.error("Failed to load configuration", error));
+```
 
-可以通过 Hyper-JSON Engine 控件 `ArticlesPart` 来执行渲染，其描述结构中的 `data` 字段为 `IArticlesPartData` 类型，通过其中 `articles` 字段接受配置文件的 URL 地址或 `Articles` 对象。
+The optional second argument to `fetchArticles` customizes article-content fetching. `hooks.fetchList` customizes configuration-file requests.
 
-或者，函数 `render` 用于在指定 DOM 上渲染该博客或知识库前端组件，并托管页面路由。
+### Rendering the site
 
-### 仅渲染目录
+Use the Hyper-JSON Engine component `ArticlesPart` to render the site. Its description model's `data` field uses `IArticlesPartData`; the `articles` property accepts either a configuration URL or an `Articles` object.
 
-函数 `generateMenu` 或 `generateMenuPromise` 可以用于仅渲染目录，并通过传参可进一步进行过滤和控制具体渲染。
+Alternatively, `render` renders the blog or knowledge-base component into a specified DOM element and manages page routing.
+
+### Rendering only the menu
+
+Use `generateMenu` or `generateMenuPromise` to generate just a menu, with arguments for filtering and rendering options.
+
+```javascript
+DeepX.MdBlogs.generateMenuPromise("./config.json", "docs", { deep: true })
+  .then(model => {
+    if (model) Hje.render("content", model);
+  })
+  .catch(error => console.error("Failed to generate menu", error));
+```
+
+`generateMenuPromise` returns an Hje description model, not a DOM element. Use `"blog"` or `"blogs"` to select the blog menu, or pass a function for custom filtering.
+
+## Troubleshooting
+
+- **An article is missing from the menu**: Check `name`, `file`, and `disable`. Blog posts also need a valid `date`. Make sure the actual file path matches the configuration and date grouping.
+- **The configuration or article fails to load**: Access the site over HTTP/HTTPS. Check request paths, status codes, and CORS settings in the browser's network panel. Relative paths are resolved from the configuration file's location.
+- **Raw Markdown is displayed**: Check that marked is loaded before rendering, or that `hooks.renderMd` is configured correctly.
